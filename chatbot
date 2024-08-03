@@ -1,0 +1,35 @@
+from concurrent.futures import ThreadPoolExecutor
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+
+# Initialize the language model
+llm = ChatOpenAI(
+    model="gpt-3.5-turbo",
+    base_url="https://api.avalai.ir/v1",
+    api_key="aa-jW8Ynv9ZQR3pRZcEhDQNoKIgtNsyCwinoiitE12WzTiDbgII",
+    max_tokens=150,
+    n=1,
+    stop=None,
+    temperature=0.7,
+)
+
+def generate_response(prompt):
+    """Generates a response based on the user prompt."""
+    response = llm.invoke([HumanMessage(content=prompt)]).content
+    return response
+
+def chat():
+    """Main chat loop that handles user input and displays chatbot responses."""
+    print("Chatbot: Hi! How Can I help you?")
+    while True:
+        user_input = input("User: ")
+        if user_input.lower() in ['خروج', 'bye', 'تمام']:
+            print("Chatbot: By!")
+            break
+        
+        prompt = f"User: {user_input}\nChatbot:"
+        response = generate_response(prompt)
+        print(f"Chatbot: {response}")
+
+if __name__ == "__main__":
+    chat()
