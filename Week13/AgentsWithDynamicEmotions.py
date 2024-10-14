@@ -1,0 +1,128 @@
+import nltk
+from nltk.corpus import wordnet as wn
+import spacy
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+
+# Download NLTK resources
+nltk.download('punkt')
+nltk.download('averaged_perceptron_tagger')
+nltk.download('wordnet')
+
+# Load Spacy model
+nlp = spacy.load('en_core_web_sm')
+
+# LLM setup
+llm = ChatOpenAI(
+    model="gpt-3.5-turbo",
+    base_url="https://api.avalai.ir/v1",
+    api_key="your-api-key",
+    max_tokens=1000,
+    n=1,
+    temperature=0.7,
+)
+
+# Agent class with physical and emotional states
+class Agent:
+    def __init__(self, name):
+        self.name = name
+        self.physical_states = {
+            "hunger": 0,  # Scale 0-10
+            "thirst": 0,
+            "fatigue": 0,
+            "temperature": "normal",
+        }
+        self.emotional_states = {
+            "happiness": 5,  # Scale 0-10
+            "anger": 0,
+            "fear": 0,
+            "stress": 0,
+            "calmness": 5,
+        }
+
+    def generate_prompt(self, user_input):
+        """Generate the full prompt including the agent's states and user input."""
+        physical = ', '.join([f"{k.capitalize()}: {v}" for k, v in self.physical_states.items()])
+        emotional = ', '.join([f"{k.capitalize()}: {v}" for k, v in self.emotional_states.items()])
+        return f"Agent's physical states: {physical}\nAgent's emotional states: {emotional}\nUser says: {user_input}\nAgent responds:"
+
+    def update_states(self, model_response):
+        """Update the agent's physical and emotional states based on the model's response."""
+        keywords_to_state_mapping = {
+            "angry": "anger",
+            "tired": "fatigue",
+            "hungry": "hunger",
+            "scared": "fear",
+            "happy": "happiness"
+        }
+
+        for keyword, state in keywords_to_state_mapping.items():
+            if keyword in model_response.lower():
+                if state in self.physical_states:
+                    self.physical_states[state] = min(self.physical_states[state] + 1, 10)  # Max 10
+                elif state in self.emotional_states:
+                    self.emotional_states[state] = min(self.emotional_states[state] + 1, 10)  # Max 10
+
+    def introduce(self):
+        """Introduce the agent."""
+        return f"Hello! I am {self.name}, your virtual assistant. How can I assist you today?"
+
+# Utility functions for text processing
+def simplify_language(text):
+    """Simplify the language by replacing complex words with simpler synonyms."""
+    words = nltk.word_tokenize(text)
+    simplified_words = []
+    for word in words:
+        synonyms = wn.synsets(word)
+        if synonyms:
+            simple_word = min((syn.name().split('.')[0] for syn in synonyms), key=len)
+            simplified_words.append(simple_word)
+        else:
+            simplified_words.append(word)
+    return ' '.join(simplified_words)
+
+def add_context(text):
+    """Add additional context if necessary, e.g., if the text is too short or vague."""
+    if len(text.split()) < 3:
+        text += " Please provide more details."
+    return text
+
+def rephrase_prompt(text):
+    """Rephrase the text for clarity using basic NLP techniques."""
+    doc = nlp(text)
+    rephrased_sentences = [' '.join(sorted([token.text for token in sentence], key=lambda x: nlp(x).vector_norm, reverse=True)) for sentence in doc.sents]
+    return ' '.join(rephrased_sentences)
+
+def refine_prompt(prompt):
+    """Refine the prompt by simplifying language, adding context, and rephrasing."""
+    prompt = simplify_language(prompt)
+    prompt = add_context(prompt)
+    prompt = rephrase_prompt(prompt)
+    return prompt.strip()
+
+# Generate response based on refined prompt and update states
+def generate_response(agent, user_input):
+    prompt = agent.generate_prompt(user_input)
+    refined_prompt = refine_prompt(user_input)
+    response = llm.invoke([HumanMessage(content=refined_prompt)]).content
+    
+    # Update agent's states based on the response
+    agent.update_states(response)
+    
+    return response
+
+# Chat function to interact with the agent
+def chat(agent):
+    print(f"{agent.name}: {agent.introduce()}")
+    while True:
+        user_input = input("You: ")
+        if user_input.lower() in ['bye', 'exit']:
+            print(f"{agent.name}: Bye!")
+            break
+        response = generate_response(agent, user_input)
+        print(f"{agent.name}: {response}")
+
+# Main execution
+if __name__ == "__main__":
+    agent = Agent("John")
+    chat(agent)

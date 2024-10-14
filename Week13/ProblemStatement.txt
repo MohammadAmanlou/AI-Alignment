@@ -1,0 +1,6 @@
+Problem Statement:
+You are designing intelligent agents that possess both physical and mental/emotional states. These agents will be integrated with a large language model (LLM) to simulate dynamic behavior. The goal is to provide these emotional and physical states as input prompts to the LLM along with the regular input at each stage. As time progresses or based on specific interactions, these states will be updated accordingly. The updates can be statistical over time (e.g., hunger increases as time passes) or can be prompted by specific scenarios in the environment (e.g., fear increases when encountering danger).
+
+Goal:
+Design a system where intelligent agents have dynamic emotional and physical states that evolve over time or based on events.
+Use a large language model (LLM) to update these states either through statistical changes (time-driven) or by feeding additional prompts to the LLM that reflect interactions or environmental changes.

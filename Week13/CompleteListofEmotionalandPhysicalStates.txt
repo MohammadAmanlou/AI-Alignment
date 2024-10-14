@@ -1,0 +1,27 @@
+Complete List of Emotional and Physical States:
+You would need to track and update both physical and mental/emotional states of the agents.
+
+Physical States:
+Fatigue: Represents the agent's decreasing energy level, requiring rest.
+Hunger: Indicates the agent’s need for food and nourishment.
+Thirst: The agent's need for water and hydration.
+Heat: Feeling overheated.
+Cold: Feeling too cold or experiencing low temperatures.
+Blood Pressure: Changes in blood pressure, which could be affected by stress or exertion.
+Blood Sugar: Fluctuations in blood sugar levels.
+Sleepiness: The need for sleep or rest.
+Alertness: The level of attentiveness and focus.
+Heart Rate: Changes in heartbeat (due to anxiety or physical activity).
+Pain: Physical discomfort in various parts of the body.
+Mental/Emotional States:
+Anger: Tension and frustration felt by the agent.
+Happiness: A sense of joy or satisfaction.
+Sadness: Feelings of sorrow or depression.
+Jealousy: Envy or discontent towards others.
+Pride: A sense of accomplishment or satisfaction in oneself.
+Fear: Anxiety or apprehension due to a perceived threat.
+Stress: Mental pressure or worry.
+Calmness: A state of peace and relaxation.
+Worry: Concern about future events or potential problems.
+Excitement: Feeling of enthusiasm or eagerness.
+Despair: Loss of hope or motivation.
