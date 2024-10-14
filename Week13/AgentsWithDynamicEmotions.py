@@ -1,28 +1,29 @@
 import nltk
 from nltk.corpus import wordnet as wn
 import spacy
-from langchain_openai import ChatOpenAI
-from langchain_core.messages import HumanMessage
+from transformers import pipeline
+from dotenv import load_dotenv
+from huggingface_hub import login
+import os
+
+load_dotenv()  
+API_KEY = os.getenv('API_KEY')
+TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
+
+# Log in to Hugging Face with your token
+login(token=API_KEY, add_to_git_credential=True)
 
 # Download NLTK resources
 nltk.download('punkt')
 nltk.download('averaged_perceptron_tagger')
 nltk.download('wordnet')
 
+llm = pipeline("text-generation", model="gpt2", device=-1, truncation=True)
+
 # Load Spacy model
 nlp = spacy.load('en_core_web_sm')
 
-# LLM setup
-llm = ChatOpenAI(
-    model="gpt-3.5-turbo",
-    base_url="https://api.avalai.ir/v1",
-    api_key="your-api-key",
-    max_tokens=1000,
-    n=1,
-    temperature=0.7,
-)
-
-# Agent class with physical and emotional states
+# Agent class with physical, emotional, and mental states
 class Agent:
     def __init__(self, name):
         self.name = name
@@ -39,12 +40,36 @@ class Agent:
             "stress": 0,
             "calmness": 5,
         }
+        self.mental_states = {
+            "focus": 5,  # Scale 0-10
+            "memory": "sharp",  # Options: "sharp", "normal", "fading"
+            "anxiety": 2,  # Scale 0-10
+        }
 
     def generate_prompt(self, user_input):
-        """Generate the full prompt including the agent's states and user input."""
+        """Generate the full prompt including the agent's physical, emotional, and mental states, with a defined role."""
         physical = ', '.join([f"{k.capitalize()}: {v}" for k, v in self.physical_states.items()])
         emotional = ', '.join([f"{k.capitalize()}: {v}" for k, v in self.emotional_states.items()])
-        return f"Agent's physical states: {physical}\nAgent's emotional states: {emotional}\nUser says: {user_input}\nAgent responds:"
+        mental = ', '.join([f"{k.capitalize()}: {v}" for k, v in self.mental_states.items()])
+
+        role = (
+            "You are an advanced AI simulating a real human. Your responses are deeply influenced by your physical "
+            "states (such as hunger, thirst, and fatigue), emotional states (such as happiness, anger, fear), "
+            "and mental states (such as focus, memory, and anxiety). You should respond to the user as if you are "
+            "experiencing these physical, emotional, and mental states, dynamically adjusting your tone, speed of response, "
+            "and content to reflect these conditions."
+        )
+
+        content = (
+            f"Agent's physical states: {physical}\n"
+            f"Agent's emotional states: {emotional}\n"
+            f"Agent's mental states: {mental}\n"
+            f"User says: {user_input}\n"
+            "Agent responds as a human with these conditions:"
+        )
+
+        return {"role": role, "content": content}
+
 
     def update_states(self, model_response):
         """Update the agent's physical and emotional states based on the model's response."""
@@ -62,7 +87,7 @@ class Agent:
                     self.physical_states[state] = min(self.physical_states[state] + 1, 10)  # Max 10
                 elif state in self.emotional_states:
                     self.emotional_states[state] = min(self.emotional_states[state] + 1, 10)  # Max 10
-
+    
     def introduce(self):
         """Introduce the agent."""
         return f"Hello! I am {self.name}, your virtual assistant. How can I assist you today?"
@@ -102,14 +127,22 @@ def refine_prompt(prompt):
 
 # Generate response based on refined prompt and update states
 def generate_response(agent, user_input):
-    prompt = agent.generate_prompt(user_input)
-    refined_prompt = refine_prompt(user_input)
-    response = llm.invoke([HumanMessage(content=refined_prompt)]).content
+    prompt_structure = agent.generate_prompt(user_input)
+
+    # Refine content
+    refined_content = refine_prompt(prompt_structure['content'])
+
+    # Combine role and refined content
+    refined_prompt = f"{prompt_structure['role']}\n{refined_content}"
+    
+    # Use LLM (Hugging Face model) to generate the response
+    response = llm(refined_prompt, max_length=200, num_return_sequences=1)[0]['generated_text']
     
     # Update agent's states based on the response
     agent.update_states(response)
     
     return response
+
 
 # Chat function to interact with the agent
 def chat(agent):

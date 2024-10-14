@@ -29,3 +29,5 @@ Thumbs.db
 
 # Ignore `.safetensors` files
 *.safetensors
+*.env
+.env
