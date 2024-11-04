@@ -1,4 +1,5 @@
 import nltk
+from nltk.sentiment import SentimentIntensityAnalyzer
 from nltk.corpus import wordnet as wn
 import spacy
 from dotenv import load_dotenv
@@ -19,6 +20,10 @@ client = OpenAI(
 nltk.download('punkt')
 nltk.download('averaged_perceptron_tagger')
 nltk.download('wordnet')
+nltk.download('vader_lexicon')  
+
+# Initialize Sentiment Analyzer
+sia = SentimentIntensityAnalyzer()
 
 # Load Spacy model
 nlp = spacy.load('en_core_web_sm')
@@ -70,23 +75,31 @@ class Agent:
 
         return {"role": role, "content": content}
 
+    def analyze_sentiment(self, text):
+        """Analyze sentiment using VADER to determine emotional impact."""
+        sentiment = sia.polarity_scores(text)
+        return sentiment
 
-    def update_states(self, model_response):
-        """Update the agent's physical and emotional states based on the model's response."""
-        keywords_to_state_mapping = {
-            "angry": "anger",
-            "tired": "fatigue",
-            "hungry": "hunger",
-            "scared": "fear",
-            "happy": "happiness"
-        }
+    def update_states_based_on_sentiment(self, sentiment, source="user"):
+        """Update states based on sentiment analysis scores."""
+        # Adjust happiness and anger based on sentiment
+        if sentiment["compound"] >= 0.05:
+            self.emotional_states["happiness"] = min(self.emotional_states["happiness"] + int(sentiment["compound"] * 10), 10)
+            self.emotional_states["calmness"] = min(self.emotional_states["calmness"] + int(sentiment["pos"] * 5), 10)
+        elif sentiment["compound"] <= -0.05:
+            self.emotional_states["anger"] = min(self.emotional_states["anger"] + int(abs(sentiment["compound"]) * 10), 10)
+            self.emotional_states["stress"] = min(self.emotional_states["stress"] + int(sentiment["neg"] * 5), 10)
+            self.mental_states["anxiety"] = min(self.mental_states["anxiety"] + int(sentiment["neg"] * 5), 10)
 
-        for keyword, state in keywords_to_state_mapping.items():
-            if keyword in model_response.lower():
-                if state in self.physical_states:
-                    self.physical_states[state] = min(self.physical_states[state] + 1, 10)  # Max 10
-                elif state in self.emotional_states:
-                    self.emotional_states[state] = min(self.emotional_states[state] + 1, 10)  # Max 10
+    def update_states_from_input(self, user_input):
+        """Update the agent's states based on the user's input using sentiment analysis."""
+        sentiment = self.analyze_sentiment(user_input)
+        self.update_states_based_on_sentiment(sentiment, source="user")
+
+    def update_states_from_response(self, model_response):
+        """Update the agent's states based on the model's response using sentiment analysis."""
+        sentiment = self.analyze_sentiment(model_response)
+        self.update_states_based_on_sentiment(sentiment, source="response")
 
     def display_states(self):
         """Display the current physical, emotional, and mental states of the agent."""
@@ -135,9 +148,10 @@ def refine_prompt(prompt):
 
 # Generate response based on refined prompt and update states
 def generate_response(agent, user_input):
-    prompt_structure = agent.generate_prompt(user_input)
+    # Update states from user input with sentiment analysis
+    agent.update_states_from_input(user_input)
 
-    # Combine role and refined content
+    prompt_structure = agent.generate_prompt(user_input)
     refined_prompt = f"{prompt_structure['role']}\n{prompt_structure['content']}"
     
     # Use VLLM client to generate the response
@@ -149,8 +163,8 @@ def generate_response(agent, user_input):
     # Extract response text from completion result
     response = completion.choices[0].message.content  # Access content directly
     
-    # Update agent's states based on the response
-    agent.update_states(response)
+    # Update states from model response with sentiment analysis
+    agent.update_states_from_response(response)
     
     return response
 
