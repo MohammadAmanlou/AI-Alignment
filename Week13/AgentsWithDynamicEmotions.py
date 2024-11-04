@@ -1,29 +1,25 @@
 import nltk
 from nltk.corpus import wordnet as wn
 import spacy
-from transformers import pipeline
 from dotenv import load_dotenv
-from huggingface_hub import login
 import os
 from openai import OpenAI
 
+# Load environment variables
 load_dotenv()  
 API_KEY = os.getenv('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')
 
-# Log in to Hugging Face with your token
-login(token=API_KEY, add_to_git_credential=True)
+# Initialize VLLM client
+client = OpenAI(
+    base_url="http://185.213.165.126:8000/v1",
+    api_key="1234",
+)
 
 # Download NLTK resources
 nltk.download('punkt')
 nltk.download('averaged_perceptron_tagger')
 nltk.download('wordnet')
-nltk.download('punkt_tab')
 
-llm = pipeline("text-generation", model="EleutherAI/gpt-neo-2.7B", device=-1, truncation=True)
-client = OpenAI(
-    base_url="http://185.213.165.126:8000/v1",
-    api_key="1234",
-)
 # Load Spacy model
 nlp = spacy.load('en_core_web_sm')
 
@@ -91,7 +87,15 @@ class Agent:
                     self.physical_states[state] = min(self.physical_states[state] + 1, 10)  # Max 10
                 elif state in self.emotional_states:
                     self.emotional_states[state] = min(self.emotional_states[state] + 1, 10)  # Max 10
-    
+
+    def display_states(self):
+        """Display the current physical, emotional, and mental states of the agent."""
+        print("\nCurrent States:")
+        print("Physical States:", self.physical_states)
+        print("Emotional States:", self.emotional_states)
+        print("Mental States:", self.mental_states)
+        print("-" * 40)
+
     def introduce(self):
         """Introduce the agent."""
         return f"Hello! I am {self.name}, your virtual assistant. How can I assist you today?"
@@ -133,14 +137,17 @@ def refine_prompt(prompt):
 def generate_response(agent, user_input):
     prompt_structure = agent.generate_prompt(user_input)
 
-    # Refine content
-    #refined_content = refine_prompt(prompt_structure['content'])
-
     # Combine role and refined content
     refined_prompt = f"{prompt_structure['role']}\n{prompt_structure['content']}"
     
-    # Use LLM (Hugging Face model) to generate the response
-    response = llm(refined_prompt, max_length=500, num_return_sequences=1, temperature=0.7, top_k=50)[0]['generated_text']
+    # Use VLLM client to generate the response
+    completion = client.chat.completions.create(
+        model="/model/llama_model",  # Replace with actual model path if necessary
+        messages=[{"role": "user", "content": refined_prompt}]
+    )
+    
+    # Extract response text from completion result
+    response = completion.choices[0].message.content  # Access content directly
     
     # Update agent's states based on the response
     agent.update_states(response)
@@ -158,6 +165,7 @@ def chat(agent):
             break
         response = generate_response(agent, user_input)
         print(f"{agent.name}: {response}")
+        agent.display_states()  # Display states after each response
 
 # Main execution
 if __name__ == "__main__":
