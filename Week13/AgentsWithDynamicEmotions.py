@@ -5,10 +5,10 @@ from transformers import pipeline
 from dotenv import load_dotenv
 from huggingface_hub import login
 import os
+from openai import OpenAI
 
 load_dotenv()  
-API_KEY = os.getenv('API_KEY')
-TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
+API_KEY = os.getenv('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')
 
 # Log in to Hugging Face with your token
 login(token=API_KEY, add_to_git_credential=True)
@@ -17,9 +17,13 @@ login(token=API_KEY, add_to_git_credential=True)
 nltk.download('punkt')
 nltk.download('averaged_perceptron_tagger')
 nltk.download('wordnet')
+nltk.download('punkt_tab')
 
-llm = pipeline("text-generation", model="gpt2", device=-1, truncation=True)
-
+llm = pipeline("text-generation", model="EleutherAI/gpt-neo-2.7B", device=-1, truncation=True)
+client = OpenAI(
+    base_url="http://185.213.165.126:8000/v1",
+    api_key="1234",
+)
 # Load Spacy model
 nlp = spacy.load('en_core_web_sm')
 
@@ -130,13 +134,13 @@ def generate_response(agent, user_input):
     prompt_structure = agent.generate_prompt(user_input)
 
     # Refine content
-    refined_content = refine_prompt(prompt_structure['content'])
+    #refined_content = refine_prompt(prompt_structure['content'])
 
     # Combine role and refined content
-    refined_prompt = f"{prompt_structure['role']}\n{refined_content}"
+    refined_prompt = f"{prompt_structure['role']}\n{prompt_structure['content']}"
     
     # Use LLM (Hugging Face model) to generate the response
-    response = llm(refined_prompt, max_length=200, num_return_sequences=1)[0]['generated_text']
+    response = llm(refined_prompt, max_length=500, num_return_sequences=1, temperature=0.7, top_k=50)[0]['generated_text']
     
     # Update agent's states based on the response
     agent.update_states(response)
