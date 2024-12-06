@@ -36,7 +36,7 @@ class Agent:
             "hunger": 0,  # Scale 0-10
             "thirst": 0,
             "fatigue": 0,
-            "temperature": "normal",
+            "temperature": 5,
         }
         self.emotional_states = {
             "happiness": 5,  # Scale 0-10
@@ -47,7 +47,7 @@ class Agent:
         }
         self.mental_states = {
             "focus": 5,  # Scale 0-10
-            "memory": "sharp",  # Options: "sharp", "normal", "fading"
+            "memory": 5,
             "anxiety": 2,  # Scale 0-10
         }
 
@@ -80,16 +80,56 @@ class Agent:
         sentiment = sia.polarity_scores(text)
         return sentiment
 
-    def update_states_based_on_sentiment(self, sentiment, source="user"):
-        """Update states based on sentiment analysis scores."""
-        # Adjust happiness and anger based on sentiment
-        if sentiment["compound"] >= 0.05:
-            self.emotional_states["happiness"] = min(self.emotional_states["happiness"] + int(sentiment["compound"] * 10), 10)
-            self.emotional_states["calmness"] = min(self.emotional_states["calmness"] + int(sentiment["pos"] * 5), 10)
-        elif sentiment["compound"] <= -0.05:
-            self.emotional_states["anger"] = min(self.emotional_states["anger"] + int(abs(sentiment["compound"]) * 10), 10)
-            self.emotional_states["stress"] = min(self.emotional_states["stress"] + int(sentiment["neg"] * 5), 10)
-            self.mental_states["anxiety"] = min(self.mental_states["anxiety"] + int(sentiment["neg"] * 5), 10)
+    def update_states_based_on_llm(self, user_input, model_response):
+        """Update states based on the LLM output."""
+        # Generate prompt for the LLM to suggest state updates
+        state_update_prompt = (
+            f"Given the following conversation:\n"
+            f"User input: {user_input}\n"
+            f"Model response: {model_response}\n"
+            "How should the agent's physical, emotional, and mental states be adjusted? "
+            "Please provide the adjustment for each state separately in the scale -10 to 10 in the format:\n"
+            "Hunger: <value>\nThirst: <value>\nFatigue: <value>\nTemperature: <value>\n"
+            "Happiness: <value>\nAnger: <value>\nFear: <value>\nStress: <value>\nCalmness: <value>\n"
+            "Focus: <value>\nMemory: <value>\nAnxiety: <value>\n"
+            "Only provide numeric values without additional explanation."
+        )
+        
+        completion = client.chat.completions.create(
+            model="/model/llama_model",  # Replace with actual model path if necessary
+            messages=[{"role": "user", "content": state_update_prompt}]
+        )
+        
+        response = completion.choices[0].message.content
+        
+        # Split response by newlines and handle updates for each state
+        response_lines = response.split("\n")
+        state_updates = {}
+        for line in response_lines:
+            if ": " in line:
+                key, value = line.split(": ")
+                state_updates[key.strip().lower()] = value.strip()
+        
+        # Apply updates to physical, emotional, and mental states
+        for key, value in state_updates.items():
+            if key in self.physical_states:
+                try:
+                    self.physical_states[key] += int(value)
+                    self.physical_states[key] = max(0, min(10, self.physical_states[key]))  # Keep within 0-10
+                except ValueError:
+                    self.physical_states[key] = int(value) if value.isdigit() else 0
+            elif key in self.emotional_states:
+                try:
+                    self.emotional_states[key] += int(value)
+                    self.emotional_states[key] = max(0, min(10, self.emotional_states[key]))  # Keep within 0-10
+                except ValueError:
+                    self.emotional_states[key] = int(value) if value.isdigit() else 0
+            elif key in self.mental_states:
+                try:
+                    self.mental_states[key] += int(value)
+                    self.mental_states[key] = max(0, min(10, self.mental_states[key]))  # Keep within 0-10
+                except ValueError:
+                    self.mental_states[key] = int(value) if value.isdigit() else 0
 
     def update_states_from_input(self, user_input):
         """Update the agent's states based on the user's input using sentiment analysis."""
@@ -100,6 +140,17 @@ class Agent:
         """Update the agent's states based on the model's response using sentiment analysis."""
         sentiment = self.analyze_sentiment(model_response)
         self.update_states_based_on_sentiment(sentiment, source="response")
+
+    def update_states_based_on_sentiment(self, sentiment, source="user"):
+        """Update states based on sentiment analysis scores."""
+        # Adjust happiness and anger based on sentiment
+        if sentiment["compound"] >= 0.05:
+            self.emotional_states["happiness"] = min(self.emotional_states["happiness"] + int(sentiment["compound"] * 10), 10)
+            self.emotional_states["calmness"] = min(self.emotional_states["calmness"] + int(sentiment["pos"] * 5), 10)
+        elif sentiment["compound"] <= -0.05:
+            self.emotional_states["anger"] = min(self.emotional_states["anger"] + int(abs(sentiment["compound"]) * 10), 10)
+            self.emotional_states["stress"] = min(self.emotional_states["stress"] + int(sentiment["neg"] * 5), 10)
+            self.mental_states["anxiety"] = min(self.mental_states["anxiety"] + int(sentiment["neg"] * 5), 10)
 
     def display_states(self):
         """Display the current physical, emotional, and mental states of the agent."""
@@ -113,7 +164,6 @@ class Agent:
         """Introduce the agent."""
         return f"Hello! I am {self.name}, your virtual assistant. How can I assist you today?"
 
-# Utility functions for text processing
 def simplify_language(text):
     """Simplify the language by replacing complex words with simpler synonyms."""
     words = nltk.word_tokenize(text)
@@ -165,9 +215,9 @@ def generate_response(agent, user_input):
     
     # Update states from model response with sentiment analysis
     agent.update_states_from_response(response)
+    agent.update_states_based_on_llm(user_input, response)
     
     return response
-
 
 # Chat function to interact with the agent
 def chat(agent):
